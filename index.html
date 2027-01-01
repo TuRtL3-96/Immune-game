@@ -164,7 +164,7 @@ details.rules summary{min-height:44px;display:flex;align-items:center;cursor:poi
 .faq details{border-top:1px solid var(--line)}.faq summary{min-height:44px;display:flex;align-items:center;font-weight:700;cursor:pointer}.faq summary::before{content:'＋';margin-right:8px;color:var(--eo3);font-weight:900}.faq details[open] summary::before{content:'－'}.faq p{padding:0 0 12px 24px}
 [data-mode=dark] .stepq{background:#30244f}
 .co-b{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:6px 10px;align-items:center;background:#fff3c9;color:#2c1a57;border-radius:14px;padding:8px 12px;font-size:16px;line-height:1.45}.co-b .art{width:44px}
-.dl .co-b{margin-top:12px;grid-template-columns:44px minmax(0,1fr)}
+.dl .co-b{margin-top:12px;grid-template-columns:44px minmax(0,1fr)}.dl .co-b>.b{grid-column:2;justify-self:start}
 .hl{outline:4px solid #f5a800!important;outline-offset:2px;animation:hl .9s ease-in-out infinite alternate}@keyframes hl{to{outline-offset:6px}}#game .mt.hl{outline-offset:4px;animation:none;border-radius:6px}.zone.hl,.cells.hl{outline-offset:-4px;animation:none}.zone.hl{z-index:1}.tut .un.rd:not(.hl){outline:none}.un .st.hl{outline-offset:0;border-radius:8px}
 .b.y{background:#ffd34d;color:#2c1a57}.b.y:hover{background:#ffde7a}
 .tl{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:14px}.tc{background:#fff;border-radius:16px;padding:14px;box-shadow:inset 0 0 0 2px var(--line);display:flex;flex-direction:column;gap:4px;text-align:left;line-height:1.45}.tc .row{display:flex;gap:4px;height:44px}.tc .row svg{width:44px}.tc b{font-size:17px}.tc i{font-style:normal;font-weight:800;font-size:14px;color:#1f7a4d;margin-top:auto}
@@ -1258,7 +1258,7 @@ function home(){
   syncTxt(set.opt);$('#scene').innerHTML=scene();themeUI();BG.sync();moveOld();
   $('#setup').innerHTML=`
   ${slotSec()}
-  <section><h2>每一局的紀錄</h2>${histL(0)}</section><p class="sn">網頁版本 33</p>`;
+  <section><h2>每一局的紀錄</h2>${histL(0)}</section><p class="sn">網頁版本 34</p>`;
   sndUI();
 }
 function setOpt(k,v){
@@ -1570,7 +1570,7 @@ function render(){
   if(!G)return;
   document.querySelectorAll('#board [data-id]').forEach(e=>{const r=e.getBoundingClientRect();rects[e.dataset.id]=[r.left+r.width/2,r.top+r.height/2]});
   $('#home').hidden=true;$('#game').hidden=false;$('#game').classList.toggle('tut',!!G.tut);
-  const S=SCN[G.scn],mx=Math.max(30,G.inf),pc=v=>Math.min(100,v/mx*100),f=forecast();
+  const S=SCN[G.scn],mx=Math.max(30,G.cap0||0,G.cap,G.inf),pc=v=>Math.min(100,v/mx*100),f=forecast();
   const total=G.tut?G.tut.n:G.finalRound?1:Math.max(1,S.deck.reduce((a,k)=>a+cntOf(G.opt,k),0)),left=G.deck.P.length;
   $('#top').innerHTML=`<div class="bar"><h2>${G.tut?(G.tut.st?`第 ${TUT[G.tut.s].no} 關`:'教學 '+G.scn)+'　':''}第 ${G.round} 回合${!G.tut&&G.finalRound&&G.round>=G.finalRound?'（最終）':''}</h2><div class="steps">${['補給','部署','交戰','突變','判定'].map((n,i)=>`<i class="${PH[G.stage]===i?'on':''}">${n}</i>`).join('')}</div><button class="ib sd" data-do="snd"></button><button class="ib" data-do="book">說明書</button><button class="ib" data-do="quit">選單</button></div>
   <div class="mt"><div><div class="lab"><span>感染值 <b>${G.inf}</b>${G.fever?'　發燒中':''}</span><span>${f>0?`現在結束會 +${f}${G.inf+f>=G.cap?'，敗血症！':''}`:''}</span></div><div class="trk"><div class="f" style="width:${pc(G.inf)}%"></div>${f>0?`<div class="g" style="left:${pc(G.inf)}%;width:${pc(G.inf+f)-pc(G.inf)}%"></div>`:''}${G.cap!==FEVER?`<div class="m fev" data-t="發燒 15" style="left:${pc(15)}%;--sx:${G.cap>15?-85:-15}%"></div>`:''}<div class="m cap" data-t="上限 ${G.cap}" style="left:${pc(G.cap)}%;--sx:${G.cap>35?-92:G.cap===15?-50:G.cap>15?-15:-85}%"></div></div></div>
