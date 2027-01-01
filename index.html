@@ -232,7 +232,7 @@ const SCN = {
 };
 const RULES = {
   book:{limP:2,limI:2,drawP:2,block:0,capUp:0,car:4,den:6,mac:0,nk:0,shock:1,eco2:1,trap:0,back:0,sick:0,alg:0,r1:0,eos:8,rec:3,parA:5,parN:8,p53:4,bmut:0,ang:2,abxB:0,noSrch:0,noFilt:0,noSh:0,sci:0,angG:2,btum:0},
-  play:{limP:2,limI:2,drawP:4,block:1,capUp:1,car:2,den:7,mac:2,nk:1,shock:0,eco2:2,trap:1,back:0,sick:0,alg:2,r1:0,eos:6,rec:0,parA:4,fluA:4,hivA:3,abxB:1,noSrch:1,noFilt:1,noSh:1,sci:1,endF:1,finP:99,fevI:97,hP:2,hI:5,angG:3,btum:1,bmut:0,caps:{A:50,B:50,C:50},n:{bas:3,p53:2,tox:2,hid:3,nk:5,cd8:6,den:7,eco:10,flu:5,hiv:6,ang:2,tb:4,par:5,alg:2}}
+  play:{igeF:1,limP:2,limI:2,drawP:4,block:1,capUp:1,car:2,den:7,mac:2,nk:1,shock:0,eco2:2,trap:1,back:0,sick:0,alg:2,r1:0,eos:6,rec:0,parA:4,fluA:4,hivA:3,abxB:1,noSrch:1,noFilt:1,noSh:1,sci:1,endF:1,finP:99,fevI:97,hP:2,hI:5,angG:3,btum:1,bmut:0,caps:{A:50,B:50,C:50},n:{bas:3,p53:2,tox:2,hid:3,nk:5,cd8:6,den:7,eco:10,flu:5,hiv:6,ang:2,tb:4,par:5,alg:2}}
 };
 const HAND0 = {P:3,I:4,N:2}, HP0 = 10, TUMOR_WIN = 18, FEVER = 15;
 
@@ -254,7 +254,7 @@ function newGame(scn,mode,opt,seed){
     finalRound:0,token:false,deck:{P:[],I:[],N:[]},disc:{P:[],I:[],N:[]},hand:{P:[],I:[],N:[]},
     cells:[],path:[],imm:[],nplay:[],depP:0,depI:0,loss:false,zb:[0,0],bas:0,searched:false,filtered:false,picks:[],log:[],uid:1,fx:[],kills:0};
   const cnt=k=>cntOf(opt,k);
-  for(const k in CARDS){const c=CARDS[k];if(c.side==='P'&&!S.deck.includes(k))continue;
+  for(const k in CARDS){const c=CARDS[k];if(c.side==='P'&&!S.deck.includes(k)||k==='ige'&&opt.igeF&&!S.deck.includes('par'))continue;
     for(let i=0;i<cnt(k);i++)G.deck[c.side].push({u:G.uid++,c:k})}
   for(const s of 'PIN')shuffle(G.deck[s]);
   // 起手不含致癌因子，避免第一回合就被強制癌化
@@ -349,11 +349,12 @@ function undoP(G,u){
 }
 
 /* ---- 階段二：聯合陣營 ---- */
+const noCnt=(G,c)=>c==='ige'&&!!G.opt.igeF; // 不算出牌張數
 function whyNotI(G,x){
   const c=C(x);
   if(c.lock&&!G.token)return '需要先取得抗原';
   if(G.atp<cost(G,x))return `ATP 不足，需要 ${cost(G,x)}`;
-  if(c.side==='I'&&x.c!=='mem'&&limI(G)&&G.depI>=limI(G))return `本回合部署上限 ${limI(G)} 張${G.opt.alg===2&&algUp(G)?'（過敏原影響）':''}`;
+  if(c.side==='I'&&x.c!=='mem'&&!noCnt(G,x.c)&&limI(G)&&G.depI>=limI(G))return `本回合部署上限 ${limI(G)} 張${G.opt.alg===2&&algUp(G)?'（過敏原影響）':''}`;
   if(x.c==='mem'&&!G.disc.I.some(d=>d.c!=='mem'))return '棄牌堆沒有可取回的卡';
   return '';
 }
@@ -370,12 +371,12 @@ function targetsA(G,x){
 function deployI(G,u,z){
   const i=G.hand.I.findIndex(x=>x.u===u);if(i<0)return false;const x=G.hand.I[i];
   if(whyNotI(G,x)||x.c==='mem')return false;
-  const p=cost(G,x);G.atp-=p;G.hand.I.splice(i,1);G.depI++;
+  const p=cost(G,x);G.atp-=p;G.hand.I.splice(i,1);if(!noCnt(G,x.c))G.depI++;
   G.imm.push({u:x.u,c:x.c,z,hp:C(x).hp||0,up:false,fresh:true,acted:false,paid:p,ige:0,att:[]});return true;
 }
 function undoI(G,u){
   const e=G.imm.find(p=>p.u===u&&!p.up);if(!e)return;
-  G.imm=G.imm.filter(p=>p!==e);G.atp+=e.paid;G.depI--;G.hand.I.push({u:e.u,c:e.c});
+  G.imm=G.imm.filter(p=>p!==e);G.atp+=e.paid;if(!noCnt(G,e.c))G.depI--;G.hand.I.push({u:e.u,c:e.c});
 }
 function useMem(G,u,pick){
   const x=G.hand.I.find(x=>x.u===u);if(!x||whyNotI(G,x))return;
@@ -1023,7 +1024,7 @@ const TUT={
     got:['寄生蟲：有 8 點生命，但怕嗜酸性球','過敏原：活著時，對手每回合只能放 1 張','結核桿菌：巨噬細胞吞不掉，每回合傷害 1 個組織細胞']}
 };
 const CTIP={eco:'<b>大腸桿菌</b>攻擊 4。只要活著，每回合感染值還會再多 2。',hid:'<b>隱蔽偽裝</b>讓這張病原體這回合躲過先天免疫。CD8+ T 細胞、抗體和抗生素還是打得到。',tox:'<b>毒素爆發</b>讓同一區的組織細胞和免疫細胞都受 2 點傷害。',flu:'<b>流感病毒</b>攻擊 4，進場時還會弄丟你 1 張事件牌。',hiv:'<b>愛滋病毒 HIV</b> 活著的時候，病原體每回合多抽 1 張牌。',ang:'<b>血管新生</b>替腫瘤送養分，腫瘤每回合多長 3 點。消滅腫瘤，它就一起消失。',tb:'<b>結核桿菌</b>不能被巨噬細胞吞掉。牠活著時，每回合會傷害 1 個組織細胞。',par:'<b>寄生蟲</b>有 8 點生命，巨噬細胞也吞不下。嗜酸性球一次可以打牠 6 點。',alg:'<b>過敏原</b>不會攻擊，但牠活著時，你每回合只能放 1 張牌。'};
-const WHY={mac:()=>'牠每回合選一招：生命剩 4 點以下的直接吞掉，吞不了的就打 2 點。',den:()=>'進場會多抽 2 張牌。',neu:()=>'一次打 4 點，用完就棄掉。',nk:()=>G.cells.some(c=>c.st===2)?'牠可以直接消滅腫瘤。':G.scn==='B'?'牠可以直接消滅 1 張病毒。':'打 3 點，有 4 點生命，也能擋住攻擊。',eos:()=>'打寄生蟲有 6 點傷害。',bas:()=>'這回合先天免疫每次攻擊多 2 點。',cd8:()=>'剛進場打 10 點，隱蔽偽裝也擋不住。',bc:()=>'進場可以選 1 張抗體。',igg:()=>'打 2 點。沒死的話也會被壓住，攻擊不再加進感染值。',igam:()=>'可以把 1 張病原體送回牌庫底，或封住 2 張細菌。',ige:()=>'裝在嗜酸性球身上，打寄生蟲再多 2 點。',abx:()=>'同一區的每張細菌都受 3 點傷害。',mem:()=>'可以拿回 1 張用過的牌。',inf:()=>'這一區的免疫攻擊多 3 點，還送你 2 ATP。事件牌不算在 2 張內。',p53:x=>x==='dna'?'它能拿掉致癌因子，細胞就不會變異。':'它能清掉變異細胞或腫瘤，換回正常細胞。'};
+const WHY={mac:()=>'牠每回合選一招：生命剩 4 點以下的直接吞掉，吞不了的就打 2 點。',den:()=>'進場會多抽 2 張牌。',neu:()=>'一次打 4 點，用完就棄掉。',nk:()=>G.cells.some(c=>c.st===2)?'牠可以直接消滅腫瘤。':G.scn==='B'?'牠可以直接消滅 1 張病毒。':'打 3 點，有 4 點生命，也能擋住攻擊。',eos:()=>'打寄生蟲有 6 點傷害。',bas:()=>'這回合先天免疫每次攻擊多 2 點。',cd8:()=>'剛進場打 10 點，隱蔽偽裝也擋不住。',bc:()=>'進場可以選 1 張抗體。',igg:()=>'打 2 點。沒死的話也會被壓住，攻擊不再加進感染值。',igam:()=>'可以把 1 張病原體送回牌庫底，或封住 2 張細菌。',ige:()=>`裝在嗜酸性球身上，打寄生蟲再多 2 點。${G.opt.igeF?'不算在 2 張內。':''}`,abx:()=>'同一區的每張細菌都受 3 點傷害。',mem:()=>'可以拿回 1 張用過的牌。',inf:()=>'這一區的免疫攻擊多 3 點，還送你 2 ATP。事件牌不算在 2 張內。',p53:x=>x==='dna'?'它能拿掉致癌因子，細胞就不會變異。':'它能清掉變異細胞或腫瘤，換回正常細胞。'};
 const WHYP={eco:'攻擊 4，只要活著，每回合感染值再多 2。',hid:'翻牌時，它會保護同一區的 1 張病原體，先天免疫打不到牠。',tox:'同一區的免疫細胞和組織細胞都受 2 點傷害。',flu:'攻擊 4，進場時還會弄丟對手 1 張事件牌。',hiv:'牠活著的時候，你每回合多抽 1 張牌。',ang:'腫瘤有了養分，每回合會多長 3 點。',tb:'巨噬細胞吞不掉牠，每回合還會傷害 1 個組織細胞。',par:'有 8 點生命，很難一次打死。',alg:'牠不會攻擊，但活著時，對手每回合只能放 1 張牌。'},
   FTIP={mac:'<b>巨噬細胞</b>會吞掉生命剩 4 點以下的病原體，寄生蟲和結核桿菌除外。',neu:'<b>嗜中性白血球</b>一次打 4 點，打完就離場。',den:'<b>樹突細胞</b>進場多抽 2 張牌。牠攻擊後，對手就能用 CD8+ T 細胞和 B 細胞。',nk:'<b>自然殺手細胞</b>可以直接消滅 1 張病毒或 1 個腫瘤。',eos:'<b>嗜酸性球</b>打寄生蟲有 6 點傷害，是寄生蟲的剋星。',igg:'<b>IgG 抗體</b> 打 2 點。沒死的病原體會被壓住，攻擊不再加進感染值。'};
 const SIDE={A:['12345','ABC'],P:['678','abc']};
@@ -1258,7 +1259,7 @@ function home(){
   syncTxt(set.opt);$('#scene').innerHTML=scene();themeUI();BG.sync();moveOld();
   $('#setup').innerHTML=`
   ${slotSec()}
-  <section><h2>每一局的紀錄</h2>${histL(0)}</section><p class="sn">網頁版本 34</p>`;
+  <section><h2>每一局的紀錄</h2>${histL(0)}</section><p class="sn">網頁版本 36（20270101 2327）</p>`;
   sndUI();
 }
 function setOpt(k,v){
@@ -1272,6 +1273,7 @@ function syncTxt(o){ // 卡牌說明跟著目前的規則選項
   CARDS.cd8.txt=o.sci?'對病毒、結核桿菌造成 10 點傷害，或消滅 1 個腫瘤。打完馬上棄置，擋不到攻擊。需要抗原。':TX0.cd8;
   CARDS.ang.txt=o.sci?`環境卡。壓在腫瘤下，腫瘤每回合生命再多 +${o.angG||2}。每個腫瘤最多 1 張。`:TX0.ang;
   CARDS.eos.txt=o.eos===6?'基礎攻擊 2；攻擊寄生蟲時改為 6，裝上 IgE 再 +2。':TX0.eos;
+  CARDS.ige.txt='裝在同區的嗜酸性球上，打寄生蟲時攻擊再 +2。'+(o.igeF?'不算在 2 張內。':'');
   CARDS.abx.txt=o.abxB?'對同區所有細菌造成 3 點傷害。對病毒、寄生蟲沒有用。':TX0.abx;
   CARDS.tox.txt=o.noSh?'揭示後立即對同區所有細胞造成 2 點傷害。':TX0.tox;
     CARDS.mac.txt=o.mac?'每回合選一招。吞噬：直接消滅 1 張剩餘生命 '+(o.mac===2?4:3)+' 以下的病原體（'+(o.sci?'寄生蟲、結核桿菌':'寄生蟲')+'除外）。攻擊：造成 2 點傷害。攻擊或吞噬後取得抗原。進場可檢索 1 張特化卡。':TX0.mac;
@@ -1409,6 +1411,7 @@ function blunders(){
   const L=G.log.slice(G.log.map(l=>/^揭示/.test(l.t)).lastIndexOf(true)+1).map(l=>l.t);
   if(A)for(const m of G.mis||[]){
     const c=m.c;
+    if(m.k==='type'&&c==='mac'&&L.some(t=>t.startsWith(CARDS.mac.n+'消滅')&&(t.includes(CARDS.par.n)||t.includes(CARDS.tb.n))))continue;
     if(m.k==='type')put('type'+c+m.g,c,`${B(c)}${c==='mac'?'吞不掉':'打不到'}<b>${CARDS[m.g].n}</b>。${no(c,m.g)}`,`${CARDS[c].n}${c==='mac'?'吞不掉':'打不到'}${CARDS[m.g].n}`);
     if(m.k==='hide')put('hide',c,`${Z(m.z)}的病原體躲在<b>隱蔽偽裝</b>下，${B(c)}這回合打不到。有些病原體會遮住表面的特徵，讓先天免疫認不出來。抗體和 T 細胞認的是專一的抗原，還是找得到牠。`,`先天免疫打不到被隱蔽偽裝保護的病原體`,1);
     if(m.k==='empty')put('empty'+c,c,`${B(c)}放到${Z(m.z)}，但那一區沒有病原體。免疫細胞和抗體要到感染的地方才有作用，而且這張用完就離場，等於浪費了。`,`${CARDS[c].n}放到沒有病原體的戰區`,1);
@@ -1429,7 +1432,7 @@ function feedback(){ // 每回合結束：先給一句明確的好或不好，�
   const two=(h1,h2,c,t,sh,aGood)=>{if(hot)return add(aGood?'A':'P',true,aGood?h1:h2,c,t,sh);add('A',aGood,h1,c,t,sh);add('P',!aGood,h2,c,t,sh)};
   const down=m(/感染值 −(\d+)/),kills=m(/^(.+?)(?:吞噬|消滅)(.+?)(?:，感染值 −\d+)?$/).filter(x=>cn(x[2])),tum=m(/^(p53) 讓惡性腫瘤凋亡|^(.+?)消滅腫瘤，/),les=lesson();
   if(kills.length||tum.length||/消滅了/.test(les)){const d=sum(down.map(x=>+x[1])),nm=uniq(kills.map(k=>k[2]).concat(tum.length?['腫瘤']:[]));
-    two('打得好','被消滅了',cn(nm[0])||'t2',(/消滅了/.test(les)?les:`${N(nm.join('、')||'病原體')}被消滅了。`)+(d?` <b>感染值共 −${d}</b>。`:''),`${nm.join('、')||'病原體'}被消滅${d?`，感染值 −${d}`:''}`,true)}
+    two('打得好','被消滅了',cn(nm[0])||'t2',(/消滅了/.test(les)?les:`${N(nm.join('、')||'病原體')}被消滅了。`)+(kills.some(k=>k[1]===CARDS.mac.n&&k[2]===CARDS.par.n)?`發炎讓${N(CARDS.mac.n)}變強，才打得倒牠。真實身體裡寄生蟲太大，巨噬細胞吞不下，主力是<b>嗜酸性球</b>。`:'')+(d?` <b>感染值共 −${d}</b>。`:''),`${nm.join('、')||'病原體'}被消滅${d?`，感染值 −${d}`:''}`,true)}
   else if(les)add('A',true,'有效',null,les);
   const ux=(G.us||[]).find(([c,z])=>(G.op||[])[z]>0);if(ux)add('A',false,'沒擋到',ux[0],`${N(CARDS[ux[0]].n)}打完就離場，擋不到攻擊。${SCN[G.scn].zones[ux[1]]}沒有別的免疫細胞，<b>感染值 +${G.op[ux[1]]}</b>。`,`${CARDS[ux[0]].n}打完就離場，${SCN[G.scn].zones[ux[1]]}沒有人擋`);
   const hit=m(/^(.+?)存活，感染值 \+(\d+)/),eco=m(/感染值再 \+(\d+)/),up=sum(hit.map(x=>+x[2]))+sum(eco.map(x=>+x[1]));
@@ -1437,6 +1440,7 @@ function feedback(){ // 每回合結束：先給一句明確的好或不好，�
   const blk=m(/^(.+?)攻擊(.+?)（−(\d+)）/),die=uniq(m(/^(.+?)(?:陣亡|被毒素爆發殺死)$/).map(x=>x[1]));
   if(die.length)add('P',true,'打倒對手',cn(die[0]),`對手的${N(die.join('、'))}被打倒了，下回合更容易打到組織。`);
   if(blk.length){const n=sum(blk.map(x=>+x[3])),w=uniq(blk.map(x=>x[2]));add('A',true,'擋住了',cn(w[0]),`${N(w.join('、'))}擋下攻擊，感染值少加了 <b>${n}</b>。${die.length?'不過'+die.join('、')+'陣亡了。':''}`)}
+  if(P&&blk.length&&!hit.length&&!(G.les=G.les||[]).includes('blkP')){G.les.push('blkP');const w=uniq(blk.map(x=>x[2]));add('P',false,'被擋住了',cn(w[0]),`你的攻擊打在${N(w.join('、'))}身上，沒有打到組織，所以感染值沒有因此增加。同一區有免疫細胞時，攻擊會先打牠。`,`攻擊被${w.join('、')}擋住`)}
   const hd=G.path.find(p=>(G.hds||[]).includes(p.u));if(hd)add('P',true,'躲過了','hid',`${N('隱蔽偽裝')}護住${N(C(hd).n)}，先天免疫這回合打不到牠。有些病原體會遮住表面的特徵，讓先天免疫認不出來。`);
   const gr=m(/^惡性腫瘤生長到 (\d+)/);if(gr.length&&G.path.some(p=>p.up&&p.c==='ang'))add('P',true,'長得更快','ang',`${N('血管新生')}供應養分，腫瘤長到 <b>${Math.max(...gr.map(x=>+x[1]))}</b>，到 18 你就贏。`);
   if(L.some(t=>/退燒$/.test(t)))two('退燒了','對手退燒了','t0','感染值降到 14 以下，患者<b>退燒</b>了。','患者退燒',true);
@@ -1478,7 +1482,7 @@ function lesson(){ // 這一回合真的發生的事，挑一件還沒講過的�
   const rk=([c,k,b])=>b===1?-1:CNT[k].y.findIndex(e=>e[0]===c);l.sort((a,b)=>rk(a)-rk(b)); // 打不到的最先講，其次是最能剋制的那張
   for(const [c,k,b] of l){const id=c+k+(b===1?'x':''),t=lesT(c,k,b);if(t&&!G.les.includes(id)){G.les.push(id);return t}}
   return ''}
-const finOpt=o=>Object.keys(RULES.play).every(k=>JSON.stringify(o[k])===JSON.stringify(RULES.play[k]));
+const finOpt=o=>Object.keys(RULES.play).every(k=>k==='igeF'||JSON.stringify(o[k])===JSON.stringify(RULES.play[k]));
 const cntRow=(k,hand)=>{const has=c=>hand&&hand.some(x=>x.c===c),li=(l,z)=>l.map(([c,t,w])=>`<li class="${z}">${art(c)}<span><b>${CARDS[c].n}</b>　${t}${has(c)?'<i>手上有</i>':''}<br><small>${w}</small></span></li>`).join('');
   return `<ul class="cn">${li(CNT[k].y,'')}${li(CNT[k].n,'x')}</ul>`};
 const vsRow=c=>{const f=(w,z)=>Object.keys(CNT).flatMap(k=>CNT[k][w].filter(e=>e[0]===c).map(([,t,y])=>`<li class="${z}">${art(k==='tum'?'t2':k)}<span><b>${k==='tum'?'腫瘤':CARDS[k].n}</b>　${t}<br><small>${y}</small></span></li>`)).join('');const l=f('y','')+f('n','x');return l?`<div class="cl"><p>想想看，牠能對付誰？</p><details data-ans="${c}"><summary>看答案和原因</summary><ul class="cn">${l}</ul></details></div>`:''};
@@ -1492,19 +1496,19 @@ function quick(sc){ // 定案版規則：圖多字少，和紙本說明書同一
   const s=(n,k,t,p)=>`<li class="stepq"><b class="no">${n}</b><div class="pic">${k.map(x=>art(x)).join('')}</div><div><h4>${t}</h4>${p}</div></li>`,c=(k,t,p)=>`<div class="dx">${art(k)}<div><b>${t}</b><div>${p}</div></div></div>`;
   return `<div class="vs"><div class="vp">${art('eco')}<div><b>病原體這樣贏</b><p>感染值衝到上限，或有腫瘤生命達到 18。</p></div></div><div class="vi">${art('mac')}<div><b>聯合陣營這樣贏</b><p>撐過最後一回合，而且沒有發燒。</p></div></div></div>
   <h3>準備遊戲</h3><p><b>1. 選劇本。</b>照劇本把組織細胞擺進戰區，每張有 10 點生命。</p><ul>${sc.replaceAll('，敗血症上限 50','').replaceAll(' 個細胞',' 張')}</ul>
-  <p><b>2. 發起始手牌。</b>網頁會自動發好。</p><div class="hs">${[['eco','病原體',2,'vp'],['mac','免疫',5,'vi'],['inf','事件牌',2,'ve']].map(([k,n,x,z])=>`<div class="${z}">${art(k)}<span>${n}</span><b>${x} 張</b></div>`).join('')}</div>
+  <p>劇本 A、B 沒有寄生蟲，把 3 張 IgE 收起來。</p><p><b>2. 發起始手牌。</b>網頁會自動發好。</p><div class="hs">${[['eco','病原體',2,'vp'],['mac','免疫',5,'vi'],['inf','事件牌',2,'ve']].map(([k,n,x,z])=>`<div class="${z}">${art(k)}<span>${n}</span><b>${x} 張</b></div>`).join('')}</div>
   <p>事件牌的 2 張不會有致癌因子，病原體的 2 張如果都不是病原體，就全部重抽。第 1 回合也要抽牌，所以出牌前病原體有 6 張、免疫有 7 張。</p>
   <p><b>3. 設定數值。</b>感染值從 <b>0</b> 開始，敗血症上限 <b>50</b>。</p>
   <h3>一回合五步</h3><ol class="qs">
   ${s(1,['t0'],'補給','<p>抽牌：病原體 <b>4</b> 張、免疫 <b>2</b> 張、事件牌 <b>1</b> 張。</p><p>組織細胞產 ATP：正常 4、變異 2、腫瘤 0。</p><p>抽到致癌因子，立刻壓在 1 個正常或變異細胞下，只剩腫瘤就棄掉。</p>')}
-  ${s(2,['neu'],'部署','<p>病原體先放，免疫後放。每方最多 <b>2</b> 張，也可以不放。蓋著放進任一戰區。</p><p>免疫卡要付 ATP。事件牌和免疫記憶不算在 2 張內。</p>')}
+  ${s(2,['neu'],'部署','<p>病原體先放，免疫後放。每方最多 <b>2</b> 張，也可以不放。蓋著放進任一戰區。</p><p>免疫卡要付 ATP。事件牌、免疫記憶和 IgE 不算在 2 張內。</p>')}
   ${s(3,['cd8','flu'],'交戰','<p>一起翻牌，先處理支援卡和事件牌。</p><p><b>免疫先打。</b>只能打同一區，可以多張打同一張。消滅 1 張，感染值減去牠的攻擊力。</p><p><b>病原體再打。</b>先打同區生命最低的免疫細胞，多的傷害不算；沒人擋，就加進感染值。</p><p><b>收拾。</b>寫著「回合結束棄置」的牌棄掉。其他免疫細胞每張付 1 ATP 留場，受傷不會恢復。剩下的 ATP 清空。</p>')}
   ${s(4,['car'],'突變','<p>致癌因子生效：正常變成變異，或變異變成腫瘤（生命從 10 算）。接著每個腫瘤生命 +2。</p>')}
   ${s(5,['p53'],'判定','<p>有組織細胞死亡或癌化，敗血症上限 −5。每個細胞恢復正常 +5，最多 50。</p>')}</ol>
   <h3>記住這四件事</h3><div class="dex">${c('inf','發燒','感染值 15 以上，降到 14 以下解除。病原體最多放 1 張，免疫不限張數，但每回合結束，每個正常細胞受 1 點傷害。')}${c('abx','特化卡','用途比較專門的免疫牌，要看對手挑著用。共 8 種：CD8+ T 細胞、B 細胞、嗜酸性球、嗜鹼性球、抗生素、三種抗體。巨噬細胞或樹突細胞進場時，可從牌庫選 1 張。手上用不到的可棄掉，換 1 ATP。')}${c('den','抗原 Antigen','巨噬細胞或樹突細胞攻擊或吞噬後取得抗原。下一回合起，可以放 CD8+ T 細胞和 B 細胞。')}${c('hiv','最後一回合','病原體牌庫抽完後的下一回合。病原體手牌可以全部放。')}</div>
   <p style="margin-top:12px">病原體牌庫不能重洗，其他牌庫抽空就洗回棄牌堆。</p>`}
 const FINE=`<p>打到一半有爭議時看這裡。以下都已經定案，網頁會自動照這樣結算。</p>
-  <h3>出牌</h3><ul><li>抗體和抗生素也算在 2 張內。</li><li>特化卡有八種：嗜酸性球、嗜鹼性球、CD8+ T 細胞、B 細胞、IgG、IgA／IgM、IgE、抗生素。</li><li>抗體或抗生素翻開後沒有目標，就棄掉。</li><li>還在手上、用不到的特化卡，部署時可以棄掉換 1 ATP，這回合就能用。</li><li>IgE 只能裝在同一戰區的嗜酸性球上。</li><li>病原體牌庫抽空的那回合照常打完，下一回合才是最後一回合，不會因為 IgA 退牌而延後。</li></ul>
+  <h3>出牌</h3><ul><li>IgG、IgA／IgM 和抗生素也算在 2 張內。</li><li>特化卡有八種：嗜酸性球、嗜鹼性球、CD8+ T 細胞、B 細胞、IgG、IgA／IgM、IgE、抗生素。</li><li>抗體或抗生素翻開後沒有目標，就棄掉。</li><li>還在手上、用不到的特化卡，部署時可以棄掉換 1 ATP，這回合就能用。</li><li>IgE 只能裝在同一戰區的嗜酸性球上。它是裝備，不是新派來的細胞，所以不算在 2 張內。劇本 A、B 沒有寄生蟲，開局就把 3 張 IgE 收起來。</li><li>病原體牌庫抽空的那回合照常打完，下一回合才是最後一回合，不會因為 IgA 退牌而延後。</li></ul>
   <h3>免疫的牌</h3><ul><li>IgG、IgM 的效果持續到病原體離場。IgM 壓兩張時，一張離場，另一張還是被壓著。</li><li>免疫記憶在部署時用，從免疫棄牌堆拿牌。</li><li>巨噬細胞能不能吞噬，看病原體剩下的生命，不看原本的生命。</li><li>結核桿菌不能被吞噬，因為牠能躲在巨噬細胞裡存活。</li><li>CD8+ T 細胞只認得受感染的細胞和腫瘤，所以打不到大腸桿菌、寄生蟲和過敏原。沒有目標也會棄掉。</li></ul>
   <h3>病原體的牌</h3><ul><li>病原體攻擊時，先打同區生命最低的免疫細胞。紙本玩的時候，誰先打、生命一樣打誰，由病原體方決定，網頁自動照順序結算。</li><li>結核桿菌每回合傷害同區生命最低的組織細胞。</li><li>大腸桿菌活著，每回合的 +2 就會算，攻擊被擋下或被抗體壓住也一樣。</li><li>毒素爆發也會傷到同區的免疫細胞。</li><li>隱蔽偽裝只擋先天免疫，擋不住後天免疫、抗體和抗生素。</li><li>隱蔽偽裝先蓋在戰區時，網頁自動保護同區攻擊力最高的病原體，紙本由病原體方選。那一區沒有病原體，就棄掉。</li><li>毒素爆發先算，活下來的牌才能發動「進場」和攻擊。</li><li>兩張過敏原同時在場，效果不疊加。免疫記憶不受過敏原影響。</li></ul>
   <h3>腫瘤</h3><ul><li>變成腫瘤的那回合就先長 2 點，所以回合結束時生命是 12。下面壓著血管新生，再多長 3 點，每個腫瘤最多壓 1 張。</li><li>致癌因子不能壓在腫瘤上。腫瘤不受毒素爆發和結核桿菌影響。</li><li>腫瘤被消滅時，壓在下面的血管新生一起棄掉。</li></ul>`;
@@ -1513,7 +1517,7 @@ function book(t=tab){tab=t;const O=G?G.opt:set.opt;if(t==='cnt'&&!finOpt(O))tab=
   const fin=Object.keys(RULES.play).every(k=>JSON.stringify(O[k])===JSON.stringify(RULES.play[k])),gapN=fin?'細節規則':'裁定說明';
   const T={faq:FAQ.map(([t,q])=>`<h3>${t}</h3><div class="faq">${q.map(([a,b])=>`<details><summary>${a}</summary><p>${b}</p></details>`).join('')}</div>`).join(''),rule:fin?quick(sc):`<h3>怎麼獲勝</h3><ul><li><b>病原體：</b>感染值達到敗血症上限，或任一惡性腫瘤的生命達到 18，立刻獲勝。</li><li><b>聯合陣營（免疫細胞＋組織細胞）：</b>病原體牌庫抽空後，再撐過最後 1 個完整回合${O.endF?'，結束時沒有發燒':''}就獲勝${O.endF?'，否則病原體獲勝':''}。</li></ul>
   <h3>準備遊戲</h3><p>選一個劇本。起始手牌：病原體 ${O.hP??3} 張、免疫 ${O.hI||4} 張、事件牌 2 張（不含致癌因子）。病原體的起始手牌裡沒有病原體時，整手重抽。組織細胞擺在戰區裡，不是手牌，每個有 10 點生命，感染值從 0 開始。</p><ul>${sc}</ul>
-  <h3>每回合五個階段</h3><ol><li><b>補給。</b>病原體抽 ${O.drawP} 張，免疫抽 2 張，事件牌抽 1 張。正常細胞產 4 ATP，變異細胞產 2，腫瘤產 0。抽到致癌因子要立刻壓在 1 個組織細胞下。</li><li><b>部署。</b>病原體先、免疫後，把牌面朝下放進戰區。病原體最多 ${O.limP} 張${O.finP?'（最後一回合不限張數，發燒也一樣）':''}，免疫${O.limI?'最多 '+O.limI+' 張':'不限張數'}。免疫卡要付 ATP，病原體不用。事件牌和免疫記憶不算張數。</li><li><b>交戰。</b>雙方同時翻牌，然後依序：<ul><li>免疫攻擊：每張牌每回合行動一次，只能打同一戰區，可以多張打同一張。每消滅 1 張病原體，感染值減去牠的攻擊力。</li><li>病原體攻擊：${O.block?'存活的病原體先打同區的免疫細胞；該區沒有免疫細胞時，攻擊力直接加進感染值。':'存活的病原體把攻擊力直接加進感染值。'}</li><li>清理：嗜中性白血球、嗜鹼性球、CD8+ T 細胞不能留場，要棄掉。其他免疫細胞每張付 1 ATP 才能留場。剩下的 ATP 全部移除。</li></ul></li><li><b>突變。</b>致癌因子生效：正常細胞變成變異細胞，變異細胞變成惡性腫瘤（生命重新從 10 算）。接著每個腫瘤生命 +2。</li><li><b>判定。</b>這回合有組織細胞死亡或癌化，敗血症上限 −5。${O.capUp?(O.sci?'變異細胞或腫瘤恢復正常時 +5，但不超過起始值。':'用 p53 修復細胞可讓上限 +5，但不超過起始值。'):''}接著檢查發燒與勝負。</li></ol>
+  <h3>每回合五個階段</h3><ol><li><b>補給。</b>病原體抽 ${O.drawP} 張，免疫抽 2 張，事件牌抽 1 張。正常細胞產 4 ATP，變異細胞產 2，腫瘤產 0。抽到致癌因子要立刻壓在 1 個組織細胞下。</li><li><b>部署。</b>病原體先、免疫後，把牌面朝下放進戰區。病原體最多 ${O.limP} 張${O.finP?'（最後一回合不限張數，發燒也一樣）':''}，免疫${O.limI?'最多 '+O.limI+' 張':'不限張數'}。免疫卡要付 ATP，病原體不用。事件牌${O.igeF?'、免疫記憶和 IgE':'和免疫記憶'}不算張數。</li><li><b>交戰。</b>雙方同時翻牌，然後依序：<ul><li>免疫攻擊：每張牌每回合行動一次，只能打同一戰區，可以多張打同一張。每消滅 1 張病原體，感染值減去牠的攻擊力。</li><li>病原體攻擊：${O.block?'存活的病原體先打同區的免疫細胞；該區沒有免疫細胞時，攻擊力直接加進感染值。':'存活的病原體把攻擊力直接加進感染值。'}</li><li>清理：嗜中性白血球、嗜鹼性球、CD8+ T 細胞不能留場，要棄掉。其他免疫細胞每張付 1 ATP 才能留場。剩下的 ATP 全部移除。</li></ul></li><li><b>突變。</b>致癌因子生效：正常細胞變成變異細胞，變異細胞變成惡性腫瘤（生命重新從 10 算）。接著每個腫瘤生命 +2。</li><li><b>判定。</b>這回合有組織細胞死亡或癌化，敗血症上限 −5。${O.capUp?(O.sci?'變異細胞或腫瘤恢復正常時 +5，但不超過起始值。':'用 p53 修復細胞可讓上限 +5，但不超過起始值。'):''}接著檢查發燒與勝負。</li></ol>
   <h3>發燒</h3><p>感染值達到 15 就發燒，降到 14 以下解除。發燒時，${O.fevI?'病原體最多部署 1 張':'病原體部署上限減半（進位）'}，${O.fevI?'免疫部署不限張數':'先天免疫卡便宜 1 ATP'}；每回合結束，所有正常細胞受 1 點傷害。</p>
   ${O.sci?'<h3>腫瘤</h3><p>自然殺手細胞、CD8+ T 細胞和 p53 都能消滅腫瘤，消滅後恢復成正常細胞，生命回到 10。</p>':''}
   <h3>抗原 Antigen 與特化卡</h3><p>巨噬細胞或樹突細胞攻擊或吞噬後取得抗原，全隊永久解鎖 CD8+ T 細胞與 B 細胞。巨噬細胞或樹突細胞進場時，可從牌庫選 1 張特化卡${O.noSrch?'。':'；每回合也能付 1 ATP 找一次。'}</p>
@@ -1531,7 +1535,7 @@ function book(t=tab){tab=t;const O=G?G.opt:set.opt;if(t==='cnt'&&!finOpt(O))tab=
   <li>IgG：被壓住的病原體，攻擊力持續不計入感染值，直到死亡。</li>
   <li>IgM：壓在最多 2 張細菌下，封鎖攻擊直到牠們死亡；大腸桿菌的毒力不受影響。</li><li>結核桿菌：每回合只傷害同區 1 個組織細胞，選生命最低的。</li><li>毒素爆發：同區的組織細胞和免疫細胞都受傷。</li><li>聯合陣營勝利：手冊第三部分要求場上沒有病原體，第五部分只要求撐過最後回合。${O.endF?'定案版改成撐過最後回合，而且已經退燒。':'採用第五部分。'}</li><li>隱蔽偽裝先蓋在戰區時，保護同區攻擊力最高的病原體；該區還沒有病原體就繼續蓋著。（可調）</li>
   <li>過敏休克：同區組織細胞各受 2 點真實傷害。試玩修正版已刪除。</li>
-  <li>過敏原：翻開後只要存活，免疫每回合最多部署 1 張，多張不疊加${O.fevI?'；發燒時不受影響':''}。免疫記憶不受影響。（可調）</li><li>巨噬細胞吞噬：看病原體的剩餘生命，4 以下才能吞噬，寄生蟲${O.sci?'和結核桿菌':''}除外。${O.sci?'結核桿菌會阻止吞噬體和溶酶體融合，能在巨噬細胞裡存活。':''}（可調）</li>
+  <li>過敏原：翻開後只要存活，免疫每回合最多部署 1 張，多張不疊加${O.fevI?'；發燒時不受影響':''}。免疫記憶不受影響。（可調）</li><li>發炎反應：同一區可以放好幾張，會疊加，2 張就是 +6。只加免疫細胞，抗體和抗生素不加。</li><li>巨噬細胞吞噬：看病原體的剩餘生命，4 以下才能吞噬，寄生蟲${O.sci?'和結核桿菌':''}除外。${O.sci?'結核桿菌會阻止吞噬體和溶酶體融合，能在巨噬細胞裡存活。':''}（可調）</li>
   <li>特化卡：嗜酸性球、嗜鹼性球、CD8+ T 細胞、B 細胞、三種抗體、抗生素。</li>
   ${O.rec||!O.noSh?'<li>真實傷害：無視受體變異與護盾，包含毒素爆發、抗生素、發燒。</li>':''}
   <li>沒用到的抗體或抗生素：清理時自動換 1 ATP。</li>
@@ -1614,7 +1618,7 @@ function dock(){
     else if(UI.shield){msg='<b>換取護盾</b>　點一個組織細胞，抵擋 1 點傷害（擋不住真實傷害）。';bt=b('cancel','取消','l')}
     else if(x){const w=whyNotI(G,x),c=C(x);msg=`<b>${c.n}</b>　${c.txt}。 ${w?`<b style="color:var(--redt);font-size:15px">${w}。</b>`:UI.tg.length?(UI.tg[0][0]==='z'?'點一個戰區部署。':'點一個組織細胞。'):c.side==='N'?'目前沒有可用的目標。':''}`;
       bt=(x.c==='mem'&&!w?b('mem','選要取回的卡','on'):'')+(canMeta(G,x)?b('metaA','棄掉換 1 ATP','l')+(G.opt.noSh?'':b('metaS','棄掉換護盾','l')):'')+b('cancel','取消','l')}
-    else{msg=`<b>部署免疫細胞（${G.depI}／${limI(G)>9?'不限':limI(G)||'不限'}）</b>　${G.fever&&G.opt.fevI?'因為發燒，這回合你放牌不限張數。':''}${G.opt.alg===2&&algUp(G)&&limI(G)<9?'過敏原存活，最多 1 張。':''}　${limI(G)<9&&G.depI>=limI(G)?`張數已滿。${G.hand.N.some(n=>targetsA(G,n).length)?'事件牌不算張數，還可以用。':''}`:`點一張手牌，再點戰區。${alive(G).length&&finOpt(G.opt)?'點場上的病原體，可以看牠的特性。':'常駐細胞要留 1 ATP 付維持費。'}`}${G.imm.some(p=>!p.up)?'點剛放下的牌可以收回。':''}`;
+    else{msg=`<b>部署免疫細胞（${G.depI}／${limI(G)>9?'不限':limI(G)||'不限'}）</b>　${G.fever&&G.opt.fevI?'因為發燒，這回合你放牌不限張數。':''}${G.opt.alg===2&&algUp(G)&&limI(G)<9?'過敏原存活，最多 1 張。':''}　${limI(G)<9&&G.depI>=limI(G)?`張數已滿。${G.hand.N.some(n=>targetsA(G,n).length)?'事件牌不算張數，還可以用。':''}${G.hand.I.some(x=>noCnt(G,x.c)&&!whyNotI(G,x))?'IgE 抗體也不算張數。':''}`:`點一張手牌，再點戰區。${alive(G).length&&finOpt(G.opt)?'點場上的病原體，可以看牠的特性。':'常駐細胞要留 1 ATP 付維持費。'}`}${G.imm.some(p=>!p.up)?'點剛放下的牌可以收回。':''}`;
       if(UI.sure)msg='<b>這回合還沒放免疫牌</b>　手上有放得起的免疫細胞。';bt=b('endA',UI.sure?'還是要結束':'完成部署，揭示',UI.sure?'l':'on')+(UI.sure?b('cancel','回去放牌','on'):'')+(G.opt.noSrch?'':b('srch','檢索 1 ATP','l',G.searched||G.atp<1?'disabled':''))+(G.opt.noFilt?'':b('filt','濾牌 1 ATP','l',G.filtered||G.atp<1||!G.hand.N.length?'disabled':''))+(G.nplay.length?b('undoN','收回事件牌','l'):'')}
   }
   else if(st==='attack'&&hu('A')){
@@ -1632,7 +1636,7 @@ function dock(){
   if(A)hand=`<span class="sep">免疫${G.tut?'':` <i>${G.hand.I.length}</i> 張`}</span>${hc('I',G.hand.I)}<span class="sep N">事件牌</span>${hc('N',G.hand.N)}`;
   const sc=$('.hand')?.scrollLeft||0;
   let co='',ids=[];if(!G.tut&&!UI.busy&&st==='recap')co=(G.finalRound===G.round+1?finBox(0):'')+recapBox();
-  if(!G.tut&&!UI.busy&&st==='attack'&&hu('A')&&!UI.info&&!G.picks.length){const w=[...new Set((G.mis||[]).filter(m=>['type','empty','ige','hide'].includes(m.k)).map(m=>m.c))];if(w.length)co=fbI({g:0,h:'派不上用場',c:w[0],t:`<b>${w.map(c=>CARDS[c].n).join('、')}</b>在這一區沒有能對付的目標。原因回合結束再說。`})}
+  if(!G.tut&&!UI.busy&&st==='attack'&&hu('A')&&!UI.info&&!G.picks.length){const w=[...new Set((G.mis||[]).filter(m=>['type','empty','ige','hide'].includes(m.k)&&!(m.k==='type'&&m.c==='mac')).map(m=>m.c))];if(w.length)co=fbI({g:0,h:'派不上用場',c:w[0],t:`<b>${w.map(c=>CARDS[c].n).join('、')}</b>在這一區沒有能對付的目標。原因回合結束再說。`})}
   if(!G.tut&&!UI.busy&&lastR()&&!UI.sure&&!UI.sel&&(st==='depP'&&v==='P'&&!G.depP||st==='depA'&&A&&!G.depI))co=finBox(1);
   if(G.tut&&!G.over&&!UI.peek){if(UI.co){co=coBox(UI.co.t,'<button class="b on" data-do="co">下一步</button>');ids=UI.co.s?[UI.co.s]:[];bt='';msg=''}
     else if(!UI.busy){if(st==='attack'&&UI.info)G.tut.seen.atk=1;const T=G.tut,hk=G.round+st,wait=['depA','depP','attack'].includes(st)&&T.hk!==hk&&(T.quiet||T.st&&(TUT[T.s].free||[]).includes(G.round)),a=G.picks.length?['',[]]:wait?[st==='attack'?'輪到你攻擊了。先點自己的牌，再點目標。':T.st?'換你自己試試看。先看病原體在哪一區，再決定牌放哪裡。':'輪到你放牌了。先看看戰場，再決定放哪裡。',[],0,1]:advice();if(a[0])co=coBox(a[0],a[3]?'<button class="b l" data-do="hint">給我提示</button>':a[2]?'<button class="b l" data-do="tall">幫我全部放</button>':'');ids=a[1];if(st!=='attack'&&!x||st==='attack'&&!UI.info)msg=''}
